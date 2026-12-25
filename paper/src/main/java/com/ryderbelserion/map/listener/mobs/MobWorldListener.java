@@ -70,11 +70,19 @@ public class MobWorldListener implements EventListener, Listener {
 
     private void registerWorld(@NotNull final World world) {
         this.platform.getMobsManager().ifPresent(mobs -> {
-            // Add new world.
-            mobs.addWorld(KeyUtils.asKey(world.getName()));
+            final MobConfig config = new MobConfig(world);
 
-            // Add new layer.
-            world.getLayerRegistry().register(new MobsLayer(new MobConfig(world)));
+            mobs.addWorld(KeyUtils.asKey(world.getName()), config);
+
+            world.getLayerRegistry().register(new MobsLayer(config));
+
+            if (this.plugin.getServer().isPrimaryThread()) {
+                final org.bukkit.World bukkitWorld = this.plugin.getServer().getWorld(world.getName());
+
+                if (bukkitWorld != null) {
+                    bukkitWorld.getEntitiesByClass(org.bukkit.entity.Mob.class).forEach(mobs::updateMarker);
+                }
+            }
         });
     }
 }

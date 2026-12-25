@@ -12,15 +12,11 @@ import javax.imageio.ImageIO;
 import com.ryderbelserion.fusion.core.api.enums.Level;
 import com.ryderbelserion.fusion.paper.FusionPaper;
 import com.ryderbelserion.map.Pl3xMapExtras;
-import net.kyori.adventure.text.logger.slf4j.ComponentLogger;
-import net.minecraft.world.level.block.SignBlock;
-import net.minecraft.world.level.block.state.properties.WoodType;
 import net.pl3x.map.core.Pl3xMap;
 import net.pl3x.map.core.image.IconImage;
 import net.pl3x.map.core.registry.IconRegistry;
 import org.bukkit.block.Sign;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 public enum Icon {
     ACACIA, BAMBOO, BIRCH, CHERRY, CRIMSON, DARK_OAK, JUNGLE, MANGROVE, OAK, SPRUCE, WARPED;
@@ -44,19 +40,28 @@ public enum Icon {
     private static @NotNull final FusionPaper fusion = plugin.getPlatform().getFusion();
 
     private static final Map<String, Icon> BY_NAME = new HashMap<>();
-    private static final Map<WoodType, Icon> BY_WOOD = new HashMap<>();
+    private static final String[] SIGN_SUFFIXES = {
+            "_WALL_HANGING_SIGN",
+            "_HANGING_SIGN",
+            "_WALL_SIGN",
+            "_SIGN"
+    };
 
     static {
         Arrays.stream(values()).forEach(icon -> BY_NAME.put(icon.name, icon));
-        WoodType.values().forEach(type -> BY_WOOD.computeIfAbsent(type, k -> BY_NAME.get(type.name())));
     }
 
-    public static @Nullable Icon get(@NotNull final Sign sign) {
-        if (sign instanceof SignBlock block) {
-            return BY_WOOD.get(block.type());
+    public static @NotNull Icon get(@NotNull final Sign sign) {
+        final String materialName = sign.getType().name();
+
+        for (final String suffix : SIGN_SUFFIXES) {
+            if (materialName.endsWith(suffix)) {
+                final String woodName = materialName.substring(0, materialName.length() - suffix.length());
+                return BY_NAME.getOrDefault(woodName.toLowerCase(Locale.ROOT), OAK);
+            }
         }
 
-        return BY_WOOD.get(WoodType.OAK);
+        return OAK;
     }
 
     public static void register() {

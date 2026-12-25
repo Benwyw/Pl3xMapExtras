@@ -18,6 +18,7 @@ import net.pl3x.map.core.markers.option.Options;
 import net.pl3x.map.core.util.Colors;
 import net.pl3x.map.core.world.World;
 import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.event.Listener;
 import org.jetbrains.annotations.NotNull;
 
@@ -167,26 +168,40 @@ public class GriefPreventionHook implements Listener, Hook {
         for (final String player : players) {
             if (player.isBlank()) continue;
 
+            final UUID uuid;
+
             try {
-                final UUID uuid = UUID.fromString(player);
-
-                final String name = this.userRegistry.getUser(uuid).map(PaperUserAdapter::getUsername).orElseGet(() -> {
-                    if (this.userRegistry.isCached(uuid)) {
-                        return this.userRegistry.getCache(uuid);
-                    }
-
-                    return this.holder.getName(uuid);
-                });
-
-                names.add(name);
-
-                this.userRegistry.updateCache(uuid, name);
-            } catch (final Exception exception) {
+                uuid = UUID.fromString(player);
+            } catch (final IllegalArgumentException exception) {
                 names.add(player);
+                continue;
+            }
+
+            final String name = this.userRegistry.getUser(uuid).map(PaperUserAdapter::getUsername).orElseGet(() -> {
+                if (this.userRegistry.isCached(uuid)) {
+                    return this.userRegistry.getCache(uuid);
+                }
+
+                final OfflinePlayer offlinePlayer = Bukkit.getOfflinePlayer(uuid);
+                final String offlineName = offlinePlayer.getName();
+
+                if (offlineName != null && !offlineName.isBlank()) {
+                    return offlineName;
+                }
+
+                return this.holder.getName(uuid);
+            });
+
+            names.add(name);
+
+            if (!name.isBlank() && !name.equalsIgnoreCase("N/A")) {
+                this.userRegistry.updateCache(uuid, name);
             }
         }
 
-        final List<String> processed = names.stream().filter(value -> !value.isBlank() || !value.equalsIgnoreCase("N/A")).toList();
+        final List<String> processed = names.stream()
+                .filter(value -> !value.isBlank() && !value.equalsIgnoreCase("N/A"))
+                .toList();
 
         return String.join(", ", processed);
     }

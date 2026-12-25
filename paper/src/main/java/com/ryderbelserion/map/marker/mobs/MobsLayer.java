@@ -1,28 +1,19 @@
 package com.ryderbelserion.map.marker.mobs;
 
-import com.ryderbelserion.fusion.paper.builders.folia.FoliaScheduler;
 import com.ryderbelserion.map.Pl3xMapExtras;
 import com.ryderbelserion.map.api.Pl3xMapPaper;
 import com.ryderbelserion.map.config.MobConfig;
 import net.kyori.adventure.key.Key;
 import net.pl3x.map.core.markers.layer.WorldLayer;
 import net.pl3x.map.core.markers.marker.Marker;
-import org.bukkit.Location;
-import org.bukkit.Server;
-import org.bukkit.World;
-import org.bukkit.entity.Mob;
 import org.jetbrains.annotations.NotNull;
+
 import java.util.Collection;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Collections;
 
 public class MobsLayer extends WorldLayer {
 
-    private @NotNull final Pl3xMapExtras plugin = Pl3xMapExtras.getPlugin();
-
-    private @NotNull final Pl3xMapPaper platform = this.plugin.getPlatform();
-
-    private @NotNull final Server server = this.plugin.getServer();
+    private @NotNull final Pl3xMapPaper platform = Pl3xMapExtras.getPlugin().getPlatform();
 
     public static final String KEY = "pl3xmap_mobs";
 
@@ -42,44 +33,10 @@ public class MobsLayer extends WorldLayer {
 
     @Override
     public @NotNull Collection<Marker<?>> getMarkers() {
-        retrieveMarkers();
-
-        final Map<Key, Collection<Marker<?>>> mobs = new ConcurrentHashMap<>();
-
         final Key worldKey = this.config.getWorldKey();
 
-        this.platform.getMobsManager().ifPresent(mob -> mobs.put(worldKey, mob.getActiveMarkers(worldKey)));
-
-        return mobs.get(worldKey);
-    }
-
-    private void retrieveMarkers() {
-        this.platform.getMobsManager().ifPresent(mobs -> {
-            final Key worldKey = this.config.getWorldKey();
-
-            final World bukkitWorld = this.server.getWorld(worldKey);
-
-            // If world is null, do fuck all.
-            if (bukkitWorld == null) {
-                return;
-            }
-
-            bukkitWorld.getEntitiesByClass(Mob.class).forEach(mob -> {
-                final Location location = mob.getLocation();
-
-                new FoliaScheduler(this.plugin, location.getWorld(), location.getBlockX(), location.getBlockZ()) {
-                    @Override
-                    public void run() {
-                        if (config.ONLY_SHOW_MOBS_EXPOSED_TO_SKY && bukkitWorld.getHighestBlockYAt(location) > location.getY()) {
-                            return;
-                        }
-
-                        String key = String.format("%s_%s_%s", KEY, getWorld().getName(), mob.getUniqueId());
-
-                        mobs.addMarker(key, mob, config);
-                    }
-                }.runNow();
-            });
-        });
+        return this.platform.getMobsManager()
+                .map(mobs -> mobs.getActiveMarkers(worldKey))
+                .orElseGet(Collections::emptySet);
     }
 }

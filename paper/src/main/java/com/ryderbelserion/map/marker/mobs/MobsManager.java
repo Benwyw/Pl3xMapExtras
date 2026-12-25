@@ -1,6 +1,7 @@
 package com.ryderbelserion.map.marker.mobs;
 
 import com.ryderbelserion.map.config.MobConfig;
+import com.ryderbelserion.map.common.utils.KeyUtils;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
@@ -9,7 +10,6 @@ import net.pl3x.map.core.markers.marker.Marker;
 import net.pl3x.map.core.markers.option.Options;
 import net.pl3x.map.core.markers.option.Tooltip;
 import org.bukkit.Location;
-import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Mob;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class MobsManager {
 
     private final Map<Key, Collection<Marker<?>>> activeMarkers = new ConcurrentHashMap<>();
+    private final Map<Key, MobConfig> worldConfigs = new ConcurrentHashMap<>();
 
     public Collection<Marker<?>> getActiveMarkers(@NotNull final Key worldKey) {
         final Collection<Marker<?>> markers = this.activeMarkers.get(worldKey);
@@ -31,19 +32,38 @@ public class MobsManager {
     }
 
     public void clearMarkers(@NotNull final Key worldKey) {
-        if (this.activeMarkers.isEmpty()) return;
-
         this.activeMarkers.remove(worldKey);
+        this.worldConfigs.remove(worldKey);
     }
 
     public void clearAll() {
         this.activeMarkers.clear();
+        this.worldConfigs.clear();
     }
 
-    public void addWorld(@NotNull final Key worldKey) {
-        if (this.activeMarkers.containsKey(worldKey)) return;
+    public void addWorld(@NotNull final Key worldKey, @NotNull final MobConfig config) {
+        this.activeMarkers.computeIfAbsent(worldKey, ignored -> ConcurrentHashMap.newKeySet());
+        this.worldConfigs.put(worldKey, config);
+    }
 
-        this.activeMarkers.put(worldKey, new HashSet<>());
+    public void updateMarker(@NotNull final Mob mob) {
+        final Key worldKey = KeyUtils.asKey(mob.getWorld().getName());
+        final MobConfig config = this.worldConfigs.get(worldKey);
+
+        if (config == null) {
+            return;
+        }
+
+        final Location location = mob.getLocation();
+
+        if (config.ONLY_SHOW_MOBS_EXPOSED_TO_SKY && mob.getWorld().getHighestBlockYAt(location) > location.getY()) {
+            removeMarker(mob);
+            return;
+        }
+
+        final String key = String.format("%s_%s_%s", MobsLayer.KEY, mob.getWorld().getName(), mob.getUniqueId());
+
+        addMarker(key, mob, config);
     }
 
     public void addMarker(@NotNull final String key, @NotNull final Mob mob, @NotNull final MobConfig config) {
@@ -57,17 +77,19 @@ public class MobsManager {
         removeMarker(mob);
 
         // Add new icon.
-        this.activeMarkers.get(mob.getWorld().getKey()).add(icon);
+        this.activeMarkers.computeIfAbsent(KeyUtils.asKey(mob.getWorld().getName()), ignored -> ConcurrentHashMap.newKeySet()).add(icon);
     }
 
     public void removeMarker(@NotNull final Mob mob) {
-        final NamespacedKey worldKey = mob.getWorld().getKey();
+        final Key worldKey = KeyUtils.asKey(mob.getWorld().getName());
 
-        if (!this.activeMarkers.containsKey(worldKey)) return;
+        final String key = String.format("%s_%s_%s", MobsLayer.KEY, mob.getWorld().getName(), mob.getUniqueId());
 
-        final String key = String.format("%s_%s_%s", "pl3xmap_mobs", worldKey, mob.getUniqueId());
+        final Collection<Marker<?>> markers = this.activeMarkers.get(worldKey);
 
-        this.activeMarkers.get(worldKey).removeIf(marker -> marker.getKey().equals(key));
+        if (markers != null) {
+            markers.removeIf(marker -> marker.getKey().equals(key));
+        }
     }
 
     private @NotNull String mob(@NotNull final Mob mob) {

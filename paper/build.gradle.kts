@@ -26,19 +26,29 @@ dependencies {
 
     api(project(":core"))
 
-    implementation(platform(libs.plot.bom))
     compileOnly(libs.plot.bukkit)
     compileOnly(libs.plot.core)
 
     compileOnly(libs.essentials) {
         exclude("org.bstats", "*")
         exclude("org.spigotmc", "*")
+        exclude("io.papermc.paper", "paper-api")
     }
 
     compileOnly(libs.griefprevention)
     compileOnly(libs.griefdefender)
     compileOnly(libs.playerwarps)
-    compileOnly(libs.worldguard)
+    compileOnly(libs.worldguard) {
+        exclude("com.google.code.gson", "gson")
+        exclude("com.google.guava", "guava")
+        exclude("it.unimi.dsi", "fastutil")
+    }
+}
+
+configurations.configureEach {
+    resolutionStrategy.capabilitiesResolution.withCapability("org.spongepowered:configurate-core") {
+        select("org.geysermc.configurate:configurate-core:4.3.0")
+    }
 }
 
 tasks {

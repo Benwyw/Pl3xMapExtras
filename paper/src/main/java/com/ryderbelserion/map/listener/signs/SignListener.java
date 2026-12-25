@@ -228,11 +228,6 @@ public class SignListener implements Listener {
 
         final Icon icon = Icon.get(sign);
 
-        if (icon == null) {
-            // material is not a registered sign; ignore
-            return;
-        }
-
         // add sign to layer
         layer.putSign(new Sign(pos, icon, lines));
 
